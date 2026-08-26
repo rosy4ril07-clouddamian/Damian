@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Welcome to Matrix — Local Business Advertiser</title>
+  <style>
+    :root{
+      --bg:#0b0b0b;
+      --panel:#0f0f10;
+      --accent:#00ff66;
+      --muted:#a6a6a6;
+      --glass: rgba(255,255,255,0.03);
+      --radius:12px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#060606 0%, #0b0b0b 100%);color:#e6ffe6;}
+    .container{max-width:980px;margin:28px auto;padding:20px;display:grid;grid-template-columns:1fr 420px;gap:20px;}
+    header{grid-column:1/-1;display:flex;align-items:center;gap:16px}
+    header h1{margin:0;font-size:1.4rem;color:var(--accent);letter-spacing:0.6px}
+    header p{margin:0;color:var(--muted);font-size:0.95rem}
+    form{background:var(--panel);padding:18px;border-radius:var(--radius);box-shadow:0 6px 20px rgba(0,0,0,0.6);display:flex;flex-direction:column;gap:12px}
+    label{font-size:0.9rem;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+    input, textarea, select{background:var(--glass);border:1px solid rgba(255,255,255,0.03);color:#eaffea;padding:10px;border-radius:8px;outline:none}
+    input:focus, textarea:focus, select:focus{box-shadow:0 0 8px rgba(0,255,102,0.12);border-color:var(--accent)}
+    .row{display:flex;gap:10px}
+    .row > *{flex:1}
+    button.primary{background:transparent;border:1px solid var(--accent);color:var(--accent);padding:10px 12px;border-radius:8px;cursor:pointer}
+    button.primary:active{transform:translateY(1px)}
+    .preview{background:linear-gradient(180deg, rgba(0,0,0,0.35), rgba(255,255,255,0.02));padding:16px;border-radius:var(--radius);min-height:260px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+    .ad-card{background:#050505;border:1px solid rgba(0,255,102,0.08);padding:14px;border-radius:10px;color:#e6ffe6;display:flex;flex-direction:column;gap:8px}
+    .ad-title{font-weight:700;color:var(--accent);font-size:1.1rem}
+    .ad-tag{font-size:0.9rem;color:var(--muted)}
+    .ad-cta{margin-top:8px;padding:10px;border-radius:8px;background:linear-gradient(90deg,var(--accent),#66ffb3);color:#001; font-weight:700;border:none;cursor:pointer}
+    .small{font-size:0.85rem;color:var(--muted)}
+    .hint{font-size:0.82rem;color:var(--muted);margin-top:6px}
+    .hint a{color:var(--accent)}
+    footer{grid-column:1/-1;text-align:center;color:var(--muted);font-size:0.9rem;margin-top:6px}
+    @media(max-width:920px){.container{grid-template-columns:1fr;padding:12px} .preview{order:2}}
+  </style>
+</head>
+<body>
+  <div class="container" role="main">
+    <header>
+      <div>
+        <h1>Welcome to Matrix — Local Business Advertiser</h1>
+        <p>Create a short ad for your local business and preview it instantly. No server required.</p>
+      </div>
+    </header>
+
+    <form id="adForm" aria-labelledby="formTitle" novalidate>
+      <h2 id="formTitle" style="margin:0;color:var(--accent);font-size:1rem">Create your ad</h2>
+
+      <label>
+        Business name
+        <input type="text" id="bizName" name="bizName" placeholder="Your business name" required autocomplete="organization" />
+      </label>
+
+      <div class="row">
+        <label>
+          Product / service
+          <input type="text" id="product" name="product" placeholder="E.g., Home cleaning, Pizza, Plumbing" required />
+        </label>
+        <label>
+          Price (optional)
+          <input type="number" id="price" name="price" placeholder="e.g. 19.99" min="0" step="0.01" />
+        </label>
+      </div>
+
+      <label>
+        Short description (what makes you special)
+        <textarea id="description" name="description" rows="3" placeholder="One sentence selling point" required></textarea>
+      </label>
+
+      <div class="row">
+        <label>
+          Contact email
+          <input type="email" id="email" name="email" placeholder="you@business.com" required />
+        </label>
+        <label>
+          Phone (optional)
+          <input type="tel" id="phone" name="phone" placeholder="+1 555 555 5555" />
+        </label>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <button type="submit" class="primary">Preview ad</button>
+        <button type="button" id="resetBtn" class="primary" style="border-style:dashed">Reset</button>
+      </div>
+
+      <p class="hint">Tip: Fill the form and click "Preview ad" to generate an immediate ad you can use on social or print.</p>
+    </form>
+
+    <aside class="preview" aria-live="polite" aria-label="Ad preview">
+      <h3 style="margin:0;color:var(--accent)">Ad preview</h3>
+      <div id="adPreview" class="ad-card" aria-hidden="true">
+        <div class="ad-title">Your business name</div>
+        <div class="ad-tag small">Product · Price</div>
+        <div id="adDesc" class="small">Short description will appear here.</div>
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+          <div class="small" id="adContact">Contact: —</div>
+          <button class="ad-cta" id="adCta">Call / Order</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:auto">
+        <button id="copyBtn" class="primary">Copy ad text</button>
+        <button id="openBtn" class="primary">Open preview in new tab</button>
+      </div>
+      <p class="hint">You can copy the ad text to paste into social posts or click "Open preview" to view it in a new tab for saving/printing.</p>
+    </aside>
+
+    <footer>
+      Built for you — to publish: add this index.html to your repository and enable GitHub Pages or open it locally.
+    </footer>
+  </div>
+
+  <script>
+    (function(){
+      const form = document.getElementById('adForm');
+      const bizName = document.getElementById('bizName');
+      const product = document.getElementById('product');
+      const price = document.getElementById('price');
+      const desc = document.getElementById('description');
+      const email = document.getElementById('email');
+      const phone = document.getElementById('phone');
+
+      const adTitle = document.querySelector('.ad-title');
+      const adTag = document.querySelector('.ad-tag');
+      const adDesc = document.getElementById('adDesc');
+      const adContact = document.getElementById('adContact');
+      const adCta = document.getElementById('adCta');
+      const adPreview = document.getElementById('adPreview');
+
+      const copyBtn = document.getElementById('copyBtn');
+      const openBtn = document.getElementById('openBtn');
+      const resetBtn = document.getElementById('resetBtn');
+
+      function formatPrice(p){
+        if(p === null || p === undefined || p === '') return '';
+        return '$' + Number(p).toFixed(2);
+      }
+
+      function buildAdData(){
+        return {
+          biz: bizName.value.trim() || 'Your business name',
+          product: product.value.trim() || 'Product / Service',
+          price: price.value !== '' ? formatPrice(price.value) : '',
+          desc: desc.value.trim() || 'Short description here.',
+          email: email.value.trim(),
+          phone: phone.value.trim()
+        };
+      }
+
+      function renderPreview(data){
+        adTitle.textContent = data.biz;
+        adTag.textContent = data.product + (data.price ? ' · ' + data.price : '');
+        adDesc.textContent = data.desc;
+        adContact.textContent = 'Contact: ' + (data.email || '—');
+        adCta.textContent = data.phone || data.email ? 'Call / Order' : 'Contact';
+        adPreview.setAttribute('aria-hidden', 'false');
+      }
+
+      function adText(data){
+        let lines = [];
+        lines.push(data.biz);
+        lines.push(data.product + (data.price ? ' — ' + data.price : ''));
+        lines.push('\n' + data.desc);
+        if(data.phone) lines.push('\nPhone: ' + data.phone);
+        if(data.email) lines.push('Email: ' + data.email);
+        lines.push('\nSupport local business!');
+        return lines.join('\n');
+      }
+
+      form.addEventListener('submit', function(e){
+        e.preventDefault();
+        if(!form.checkValidity()){
+          form.reportValidity();
+          return;
+        }
+        const data = buildAdData();
+        renderPreview(data);
+      });
+
+      copyBtn.addEventListener('click', function(){
+        const data = buildAdData();
+        const text = adText(data);
+        navigator.clipboard?.writeText(text).then(()=>{
+          copyBtn.textContent = 'Copied!';
+          setTimeout(()=>copyBtn.textContent = 'Copy ad text',1500);
+        }).catch(()=>{
+          alert('Copy failed — select the ad text and copy manually.');
+        });
+      });
+
+      openBtn.addEventListener('click', function(){
+        const data = buildAdData();
+        const popup = window.open('', '_blank');
+        if(!popup) { alert('Popup blocked. Please allow popups or copy the ad text.'); return; }
+        const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ad Preview</title><style>body{background:#050505;color:#e6ffe6;font-family:system-ui;padding:24px} .card{background:#080808;border:1px solid rgba(0,255,102,0.06);padding:18px;border-radius:10px;max-width:600px}</style></head><body><div class="card"><h2 style="color:#00ff66;margin:0">${escapeHtml(data.biz)}</h2><p style="color:#a6a6a6;margin:6px 0">${escapeHtml(data.product)}${data.price? ' · ' + escapeHtml(data.price):''}</p><p>${escapeHtml(data.desc)}</p><p>Contact: ${escapeHtml(data.phone || data.email || '—')}</p></div></body></html>`;
+        popup.document.open();
+        popup.document.write(html);
+        popup.document.close();
+      });
+
+      resetBtn.addEventListener('click', function(){
+        form.reset();
+        renderPreview({biz:'Your business name',product:'Product · Price',price:'',desc:'Short description will appear here.',email:'',phone:''});
+      });
+
+      function escapeHtml(str){
+        return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      }
+
+      // initial render
+      renderPreview({biz:'Your business name',product:'Product',price:'',desc:'Short description will appear here.',email:'',phone:''});
+
+    })();
+  </script>
+</body>
+</html>
