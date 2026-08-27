@@ -36,7 +36,21 @@
     .hint{font-size:0.82rem;color:var(--muted);margin-top:6px}
     .hint a{color:var(--accent)}
     footer{grid-column:1/-1;text-align:center;color:var(--muted);font-size:0.9rem;margin-top:6px}
-    @media(max-width:920px){.container{grid-template-columns:1fr;padding:12px} .preview{order:2}}
+
+    /* Assistant styles */
+    .assistant-toggle{position:fixed;right:18px;bottom:18px;background:var(--accent);color:#001;border:none;padding:12px 16px;border-radius:999px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,0.6);font-weight:700}
+    .assistant-panel{position:fixed;right:18px;bottom:70px;width:340px;max-height:70vh;background:#0b0b0b;border:1px solid rgba(0,255,102,0.08);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,0.7)}
+    .assistant-header{background:linear-gradient(90deg,var(--accent),#66ffb3);color:#001;padding:10px 12px;font-weight:700;display:flex;align-items:center;justify-content:space-between}
+    .assistant-body{padding:12px;flex:1;overflow:auto;background:linear-gradient(180deg, rgba(0,0,0,0.02), rgba(255,255,255,0.01));}
+    .msg{margin-bottom:10px;display:flex}
+    .msg.user{justify-content:flex-end}
+    .bubble{max-width:78%;padding:10px;border-radius:10px;background:#0f0f10;color:#e6ffe6}
+    .bubble.user{background:linear-gradient(90deg,var(--accent),#66ffb3);color:#001}
+    .assistant-input{display:flex;padding:10px;border-top:1px solid rgba(255,255,255,0.02);gap:8px}
+    .assistant-input input{flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit}
+    .assistant-input button{padding:8px 10px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+
+    @media(max-width:920px){.container{grid-template-columns:1fr;padding:12px} .preview{order:2} .assistant-panel{right:12px;left:12px;width:auto}}
   </style>
 </head>
 <body>
@@ -115,8 +129,25 @@
     </footer>
   </div>
 
+  <!-- Assistant UI -->
+  <button class="assistant-toggle" id="assistantToggle">Matrix A.I</button>
+  <div class="assistant-panel" id="assistantPanel" style="display:none" role="dialog" aria-label="Matrix A.I Assistant">
+    <div class="assistant-header">
+      <span>Matrix A.I Assistant</span>
+      <button id="assistantClose" style="background:transparent;border:none;cursor:pointer">✕</button>
+    </div>
+    <div class="assistant-body" id="assistantBody">
+      <!-- messages insert here -->
+    </div>
+    <div class="assistant-input">
+      <input id="assistantInput" placeholder="Ask Matrix A.I (e.g., 'search pizza' or 'help')" />
+      <button id="assistantSend">Send</button>
+    </div>
+  </div>
+
   <script>
     (function(){
+      // --- existing ad form code ---
       const form = document.getElementById('adForm');
       const bizName = document.getElementById('bizName');
       const product = document.getElementById('product');
@@ -143,12 +174,14 @@
 
       function buildAdData(){
         return {
+          id: 'ad_' + Date.now(),
           biz: bizName.value.trim() || 'Your business name',
           product: product.value.trim() || 'Product / Service',
           price: price.value !== '' ? formatPrice(price.value) : '',
           desc: desc.value.trim() || 'Short description here.',
           email: email.value.trim(),
-          phone: phone.value.trim()
+          phone: phone.value.trim(),
+          createdAt: new Date().toISOString()
         };
       }
 
@@ -172,6 +205,53 @@
         return lines.join('\n');
       }
 
+      // --- simple client-side storage & search index ---
+      const STORAGE_KEY = 'matrix_ads_v1';
+
+      function loadAds(){
+        try{
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : [];
+        }catch(e){return []}
+      }
+      function saveAds(arr){
+        try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }catch(e){}
+      }
+
+      // Add ad to storage if not duplicate (by content)
+      function storeAd(ad){
+        const ads = loadAds();
+        // simple duplicate check: same biz+product+desc
+        const exists = ads.some(a => a.biz === ad.biz && a.product === ad.product && a.desc === ad.desc);
+        if(!exists){
+          ads.unshift(ad);
+          // keep up to 200 ads
+          if(ads.length>200) ads.length = 200;
+          saveAds(ads);
+        }
+      }
+
+      // Very simple keyword scoring search
+      function searchAds(query, topK=10){
+        const q = String(query||'').toLowerCase().trim();
+        if(!q) return [];
+        const tokens = q.split(/\W+/).filter(Boolean);
+        const ads = loadAds();
+        const scores = ads.map(ad=>{
+          let score = 0;
+          const hay = (ad.biz + ' ' + ad.product + ' ' + ad.desc + ' ' + (ad.email||'') + ' ' + (ad.phone||'')).toLowerCase();
+          for(const t of tokens){
+            if(!t) continue;
+            const count = (hay.match(new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'))||[]).length;
+            score += count;
+            // small bonus for startsWith in title
+            if(ad.biz.toLowerCase().startsWith(t)) score += 1;
+          }
+          return {ad, score};
+        });
+        return scores.filter(s=>s.score>0).sort((a,b)=>b.score-a.score).slice(0,topK).map(s=>s.ad);
+      }
+
       form.addEventListener('submit', function(e){
         e.preventDefault();
         if(!form.checkValidity()){
@@ -180,6 +260,10 @@
         }
         const data = buildAdData();
         renderPreview(data);
+        storeAd(data);
+        // give feedback briefly
+        copyBtn.textContent = 'Saved';
+        setTimeout(()=>copyBtn.textContent='Copy ad text',1200);
       });
 
       copyBtn.addEventListener('click', function(){
@@ -214,6 +298,115 @@
 
       // initial render
       renderPreview({biz:'Your business name',product:'Product',price:'',desc:'Short description will appear here.',email:'',phone:''});
+
+      // --- Matrix A.I Assistant ---
+      const assistantToggle = document.getElementById('assistantToggle');
+      const assistantPanel = document.getElementById('assistantPanel');
+      const assistantClose = document.getElementById('assistantClose');
+      const assistantBody = document.getElementById('assistantBody');
+      const assistantInput = document.getElementById('assistantInput');
+      const assistantSend = document.getElementById('assistantSend');
+
+      function appendMessage(text, from='assistant'){
+        const wrap = document.createElement('div');
+        wrap.className = 'msg ' + (from==='user'?'user':'');
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble ' + (from==='user'?'user':'');
+        bubble.textContent = text;
+        wrap.appendChild(bubble);
+        assistantBody.appendChild(wrap);
+        assistantBody.scrollTop = assistantBody.scrollHeight;
+      }
+
+      function assistantReply(userText){
+        const txt = String(userText||'').trim();
+        if(!txt) return appendMessage('Say something — I can help you create ads, search saved ads, or explain how to publish. Try: "search pizza" or "help".');
+
+        const low = txt.toLowerCase();
+
+        // special command: search
+        const searchMatch = low.match(/^(search|find)\s+(.+)/);
+        if(searchMatch){
+          const q = searchMatch[2];
+          const results = searchAds(q, 5);
+          if(results.length===0){
+            return appendMessage(`I searched for "${q}" but found no saved ads. You can create an ad using the form on the left.`);
+          }
+          // build reply
+          let reply = `I found ${results.length} result(s):\n`;
+          for(const r of results){
+            reply += `\n• ${r.biz} — ${r.product}${r.price? ' · ' + r.price: ''} — ${r.desc.substring(0,80)}\n`;
+          }
+          reply += '\nTip: click "Open preview" or copy the ad text to share.';
+          return appendMessage(reply);
+        }
+
+        if(low.includes('help') || low.includes('how')){
+          return appendMessage('I am Matrix A.I Assistant. You can:\n- Type "search <keywords>" to search saved ads.\n- Ask me "publish" to get GitHub Pages steps.\n- Say "create ad: Biz|Product|Price|Desc|Email|Phone" to create an ad from a single message.');
+        }
+
+        // publish tips
+        if(low.includes('publish') || low.includes('github')){
+          return appendMessage('To publish: add this file (index.html) to your repo and enable GitHub Pages in repo Settings → Pages → Branch: main, Folder: / (root). The site will be at https://YOUR-USERNAME.github.io/REPO/ after a minute.');
+        }
+
+        // create ad single-line command
+        const createMatch = txt.match(/^create ad\s*:\s*(.+)$/i);
+        if(createMatch){
+          const parts = createMatch[1].split('|').map(s=>s.trim());
+          const [biz, prod, prc, dsc, em, ph] = parts.concat(['','','','','','']);
+          bizName.value = biz || '';
+          product.value = prod || '';
+          price.value = prc ? prc.replace(/[^0-9.]/g,'') : '';
+          desc.value = dsc || '';
+          email.value = em || '';
+          phone.value = ph || '';
+          // trigger preview and store
+          const data = buildAdData();
+          renderPreview(data);
+          storeAd(data);
+          return appendMessage('Ad created and saved. Preview updated on the left.');
+        }
+
+        // small talk
+        if(low.includes('hello') || low.includes('hi')){
+          return appendMessage('Hi — I am Matrix A.I Assistant. I can help you build ads, search saved ads, and explain publishing. Try "help".');
+        }
+
+        // fallback — attempt search by keywords
+        const fallbackResults = searchAds(txt, 5);
+        if(fallbackResults.length>0){
+          let r = 'I found some related ads:\n';
+          for(const ad of fallbackResults) r += `\n• ${ad.biz} — ${ad.product} — ${ad.desc.substring(0,60)}\n`;
+          return appendMessage(r);
+        }
+
+        appendMessage("Sorry, I didn't understand that. Try 'help' or 'search <keywords>' or 'create ad: Biz|Product|Price|Desc|Email|Phone'.");
+      }
+
+      assistantToggle.addEventListener('click', ()=>{
+        assistantPanel.style.display = assistantPanel.style.display === 'none' ? 'flex' : 'none';
+        if(assistantPanel.style.display === 'flex'){
+          assistantInput.focus();
+          // welcome message once
+          if(!assistantBody.dataset.welcome){
+            appendMessage('Hello — I am Matrix A.I Assistant. Ask me to search saved ads, create ads, or explain publishing. Type "help" for commands.');
+            assistantBody.dataset.welcome = '1';
+          }
+        }
+      });
+      assistantClose.addEventListener('click', ()=> assistantPanel.style.display='none');
+
+      assistantSend.addEventListener('click', ()=>{
+        const text = assistantInput.value.trim();
+        if(!text) return;
+        appendMessage(text,'user');
+        assistantInput.value='';
+        setTimeout(()=>assistantReply(text), 250);
+      });
+      assistantInput.addEventListener('keydown', (e)=>{
+        if(e.key === 'Enter'){ e.preventDefault(); assistantSend.click(); }
+      });
 
     })();
   </script>
