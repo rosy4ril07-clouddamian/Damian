@@ -1,20 +1,7 @@
 #!/usr/bin/env python3
 """
-matrix_crawler.py
-
-Polite, simple web crawler called "matrix":
-- obeys robots.txt
-- per-domain rate limiting
-- depth-limited BFS
-- extracts title and visible text
-- deduplicates by normalized URL
-- calls a provided indexer.add_document(doc_id, text) (and will create one if none provided)
-
-Dependencies:
-    pip install requests beautifulsoup4
-
-Usage:
-    python -m matrix_crawler --seeds https://example.com --max-pages 200 --max-depth 2 --save-index matrix_index.pkl
+matrix_crawler.py (updated)
+When indexing a page, stores metadata including title and outlinks so PageRank can be computed later.
 """
 import time
 import logging
@@ -79,8 +66,8 @@ def text_from_html(html: str) -> Tuple[str, str]:
 class MatrixCrawler:
     """
     Polite single-process crawler named "matrix".
-    indexer: object with add_document(doc_id, text) method (optional). If not
-    provided and SearchEngine is importable, an internal SearchEngine(stopwords=None)
+    indexer: object with add_document(doc_id, text, metadata=None) method (optional). If not
+    provided and SearchEngine is available, an internal SearchEngine(stopwords=None)
     instance will be created so pages are indexed by default.
     """
 
@@ -222,6 +209,7 @@ class MatrixCrawler:
             if not text or len(text) < 20:
                 logger.debug("Page too short or empty: %s", final_url)
             else:
+                links = self.extract_links(html, final_url)
                 doc_id = self._doc_id_for_url(final_url)
                 if self.indexer:
                     try:
@@ -229,8 +217,10 @@ class MatrixCrawler:
                         if not hasattr(self.indexer, "add_document"):
                             logger.warning("Provided indexer has no add_document method; skipping indexing for %s", doc_id)
                         else:
-                            self.indexer.add_document(doc_id, text)
-                            logger.info("Indexed %s (len=%d)", doc_id, len(text))
+                            metadata = {"title": title, "outlinks": list(links)}
+                            # add_document signature accepts metadata now
+                            self.indexer.add_document(doc_id, text, metadata=metadata)
+                            logger.info("Indexed %s (len=%d) with %d outlinks", doc_id, len(text), len(links))
                     except Exception as e:
                         logger.exception("Indexing failed for %s: %s", doc_id, e)
 
@@ -239,7 +229,6 @@ class MatrixCrawler:
             self.pages_crawled += 1
 
             if depth < self.max_depth:
-                links = self.extract_links(html, final_url)
                 for link in links:
                     if link not in self.visited:
                         self.to_visit.append((link, depth + 1))
